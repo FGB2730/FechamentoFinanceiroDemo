@@ -2,7 +2,7 @@
 
 > **Public demo with fictitious data.** This is a cleaned copy of a system that runs in production for a technical services company in Brazil. The client is anonymized, and every person, supplier, bank and amount in this repository is made up.
 
-**Live demo:** `<demo-url>` · two demo logins (operator and view-only) are shown on the login page.
+**Live demo:** available on request, just send me a message on [LinkedIn](https://www.linkedin.com/in/fernandagaranhani). To run it locally, see "Run it" below; the two demo logins (operator and view-only) are shown on the login page.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -65,7 +65,7 @@ pnpm --filter @workspace/web run dev
 
 ## Resumo em português
 
-Sistema que substituiu a planilha de fechamento financeiro mensal de uma empresa de serviços técnicos. A operadora importa os arquivos do Conta Azul, classifica, lança saldos, investimentos e faturamento, valida e publica. O mês só é publicado quando os saldos bancários conciliam. Fui a PM do projeto: defini o problema, as regras e o escopo, construí com Replit Agent e validei os números. Está em produção desde setembro de 2026, e o fechamento caiu de um dia inteiro para cerca de 15 minutos. Esta é uma cópia pública com dados fictícios e o cliente anônimo.
+Sistema que substituiu a planilha de fechamento financeiro mensal de uma empresa de serviços técnicos. A operadora importa os arquivos do Conta Azul, classifica, lança saldos, investimentos e faturamento, valida e publica. O mês só é publicado quando os saldos bancários conciliam. Fui a PM do projeto: defini o problema, as regras e o escopo, construí com Replit Agent e validei os números. Está em produção desde setembro de 2026, e o fechamento caiu de um dia inteiro para cerca de 15 minutos. Esta é uma cópia pública com dados fictícios e o cliente anônimo. A demo ao vivo está disponível sob pedido pelo LinkedIn.
 
 ---
 
