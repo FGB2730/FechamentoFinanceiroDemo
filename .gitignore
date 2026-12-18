@@ -45,6 +45,19 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
+# environment & secrets
+.env
+.env.*
+!.env.example
+
+# database dumps & local db files
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+!lib/db/migrations/*.sql
+
 # Replit
 .cache/
 .local/
