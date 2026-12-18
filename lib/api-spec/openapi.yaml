@@ -1,0 +1,3992 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Fechamento Financeiro — API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: auth
+  - name: users
+  - name: cashflow
+  - name: closing
+  - name: commentaries
+  - name: managerial-categories
+  - name: mappings
+  - name: imports
+  - name: cash-accounts
+  - name: investments
+  - name: reconciliations
+  - name: faturamento
+  - name: receivables
+  - name: people-entities
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginBody" }
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out
+      responses:
+        "204":
+          description: Logged out
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users (admin)
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserSummary" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a user (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUserBody" }
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSummary" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Email already registered
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /users/{id}/password:
+    patch:
+      operationId: updateUserPassword
+      tags: [users]
+      summary: Update a user's password (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1, multipleOf: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateUserPasswordBody" }
+      responses:
+        "200":
+          description: User with updated password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSummary" }
+        "400":
+          description: Invalid body or id
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: User not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /closing/{year}/{month}:
+    get:
+      operationId: getClosingStatus
+      tags: [closing]
+      summary: Get closing status for a period
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      responses:
+        "200":
+          description: Closing status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClosingStatus" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /managerial-categories:
+    get:
+      operationId: listManagerialCategories
+      tags: [managerial-categories]
+      summary: List managerial categories
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ManagerialCategory" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /mappings:
+    get:
+      operationId: listMappings
+      tags: [mappings]
+      summary: List source categories with current managerial mapping (admin)
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [all, mapped, unmapped]
+            default: all
+        - in: query
+          name: search
+          schema: { type: string }
+      responses:
+        "200":
+          description: Source categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MappingRow" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /mappings/bulk:
+    post:
+      operationId: bulkUpsertMappings
+      tags: [mappings]
+      summary: Create or update mappings in bulk (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BulkMappingsBody" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkMappingsResult" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: A source category no longer exists; no mapping in the batch was saved
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /mappings/suggest:
+    get:
+      operationId: suggestMapping
+      tags: [mappings]
+      summary: Suggest person + category for a source category (admin)
+      parameters:
+        - in: query
+          name: rawName
+          required: true
+          schema: { type: string, minLength: 1 }
+        - in: query
+          name: rawPath
+          schema: { type: string, default: "" }
+      responses:
+        "200":
+          description: Suggestion
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MappingSuggestion" }
+        "400":
+          description: Invalid query
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /people-entities:
+    get:
+      operationId: listPeopleEntities
+      tags: [people-entities]
+      summary: List people entities
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PeopleEntity" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createPeopleEntity
+      tags: [people-entities]
+      summary: Create a person entity (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePeopleEntityBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleEntity" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Normalized name conflict — similar person already exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleConflictResponse" }
+
+  /people-entities/duplicates:
+    get:
+      operationId: listPeopleEntityDuplicates
+      tags: [people-entities]
+      summary: List possible duplicate people (grouped by normalised name)
+      responses:
+        "200":
+          description: Duplicate groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PeopleDuplicateGroup" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /people-entities/merge:
+    post:
+      operationId: mergePeopleEntities
+      tags: [people-entities]
+      summary: Merge duplicate person into canonical — transfers all mappings then deletes duplicate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MergePeopleBody" }
+      responses:
+        "200":
+          description: Merge result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MergePeopleResult" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Person not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /people-entities/{id}:
+    get:
+      operationId: getPeopleEntity
+      tags: [people-entities]
+      summary: Get a single person entity
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleEntity" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    patch:
+      operationId: patchPeopleEntity
+      tags: [people-entities]
+      summary: Update a person entity (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchPeopleEntityBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleEntity" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    delete:
+      operationId: deletePeopleEntity
+      tags: [people-entities]
+      summary: Delete person (admin) — blocked if person has linked mappings
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Person has linked mappings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  mappingCount: { type: integer }
+                required: [error, mappingCount]
+
+  /imports:
+    get:
+      operationId: listImports
+      tags: [imports]
+      summary: List recent imports (admin)
+      parameters:
+        - in: query
+          name: kind
+          description: Filter by import kind before applying the limit.
+          schema: { type: string, enum: [cashflow_csv, receivables_xlsx] }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Imports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ImportSummary" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /imports/cashflow/preview:
+    post:
+      operationId: previewCashflowImport
+      tags: [imports]
+      summary: Upload a Conta Azul cash-flow CSV and get a parsed preview (admin, no save)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Conta Azul cash-flow CSV (Windows-1252, semicolon-separated)
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashflowPreview" }
+        "400":
+          description: Could not parse the file
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /imports/{id}/preview:
+    get:
+      operationId: getImportPreview
+      tags: [imports]
+      summary: Re-fetch the preview for a pending cash-flow import (admin)
+      description: |
+        Returns the same payload as POST /imports/cashflow/preview, rebuilt
+        from the stored CSV payload. Read-only: re-classifies against current
+        mappings in memory and never creates source categories or updates the
+        import. Only valid for imports in status pending_confirmation.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashflowPreview" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Import not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Import is not pending, or a source category listed in its payload no longer exists (cancel and re-upload)
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /imports/{id}/cancel:
+    post:
+      operationId: cancelImport
+      tags: [imports]
+      summary: Cancel a pending cash-flow import preview (admin)
+      description: |
+        Marks a pending import as cancelled. Confirmed financial data is
+        never touched. In the same transaction, removes source categories
+        listed in this preview that have no cashflow entries, no mappings
+        (any validity) and are not listed by another pending cash-flow
+        preview. If any relevant payload is unreadable, nothing is removed.
+        Returns 409 if the import is not in pending state.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  importId: { type: integer }
+                  status: { $ref: "#/components/schemas/ImportStatus" }
+                  removedSourceCategoriesCount: { type: integer, minimum: 0 }
+                required: [importId, status, removedSourceCategoriesCount]
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Import not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Import is not in pending state
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /imports/cashflow/confirm:
+    post:
+      operationId: confirmCashflowImport
+      tags: [imports]
+      summary: Atomically replace the authoritative periods from a previewed cash-flow import (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmImportBody" }
+      responses:
+        "200":
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmImportResult" }
+        "404":
+          description: Import not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: A published period has material financial changes, the import is not pending, or a source category listed in its payload no longer exists
+          content: { application/json: { schema: { $ref: "#/components/schemas/BlockedImportResponse" } } }
+        "422":
+          description: Unmapped categories
+          content: { application/json: { schema: { $ref: "#/components/schemas/UnmappedImportResponse" } } }
+
+  /cash-accounts:
+    get:
+      operationId: listCashAccounts
+      tags: [cash-accounts]
+      summary: List cash accounts (admin)
+      parameters:
+        - in: query
+          name: activeOn
+          description: "Filter to accounts active in this YYYY-MM"
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CashAccount" }
+        "400":
+          description: Invalid query
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createCashAccount
+      tags: [cash-accounts]
+      summary: Create a cash account (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertCashAccountBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashAccount" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /cash-accounts/{id}:
+    patch:
+      operationId: patchCashAccount
+      tags: [cash-accounts]
+      summary: Update a cash account (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchCashAccountBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashAccount" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /cash-balances/{year}/{month}:
+    get:
+      operationId: getCashBalances
+      tags: [cash-accounts]
+      summary: Cash balances for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      responses:
+        "200":
+          description: Balances matrix
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashBalancesResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    put:
+      operationId: putCashBalances
+      tags: [cash-accounts]
+      summary: Upsert cash balances for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertCashBalancesBody" }
+      responses:
+        "200":
+          description: Upserted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpsertCashBalancesResult" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/banks:
+    get:
+      operationId: listInvestmentBanks
+      tags: [investments]
+      summary: List investment banks (admin)
+      responses:
+        "200":
+          description: Banks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InvestmentBank" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createInvestmentBank
+      tags: [investments]
+      summary: Create an investment bank (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertInvestmentBankBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentBank" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/banks/{id}:
+    patch:
+      operationId: patchInvestmentBank
+      tags: [investments]
+      summary: Update an investment bank (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchInvestmentBankBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentBank" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/products:
+    get:
+      operationId: listInvestmentProducts
+      tags: [investments]
+      summary: List investment products (admin)
+      parameters:
+        - in: query
+          name: activeOn
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+        - in: query
+          name: bankId
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InvestmentProduct" }
+        "400":
+          description: Invalid query
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createInvestmentProduct
+      tags: [investments]
+      summary: Create an investment product (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertInvestmentProductBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentProduct" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/products/{id}:
+    patch:
+      operationId: patchInvestmentProduct
+      tags: [investments]
+      summary: Update an investment product (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchInvestmentProductBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentProduct" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/events:
+    get:
+      operationId: listInvestmentEvents
+      tags: [investments]
+      summary: List investment aporte/resgate events (admin)
+      parameters:
+        - in: query
+          name: productId
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InvestmentEvent" }
+        "400":
+          description: Invalid query
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    post:
+      operationId: createInvestmentEvent
+      tags: [investments]
+      summary: Register an aporte/resgate event (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertInvestmentEventBody" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentEvent" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/events/{id}:
+    patch:
+      operationId: patchInvestmentEvent
+      tags: [investments]
+      summary: Update an aporte/resgate event (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchInvestmentEventBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentEvent" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    delete:
+      operationId: deleteInvestmentEvent
+      tags: [investments]
+      summary: Remove an aporte/resgate event (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/cross-check/{year}/{month}:
+    get:
+      operationId: getInvestmentCrossCheck
+      tags: [investments]
+      summary: Informational cross-check of manual investment movements vs CSV cash (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      responses:
+        "200":
+          description: Cross-check result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentCrossCheckResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/summary/{year}/{month}:
+    get:
+      operationId: getInvestmentSummary
+      tags: [investments]
+      summary: Read-only executive portfolio summary for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentSummaryResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /investments/positions/{year}/{month}:
+    get:
+      operationId: getInvestmentPositions
+      tags: [investments]
+      summary: Investment positions for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Positions matrix
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentPositionsResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    put:
+      operationId: putInvestmentPositions
+      tags: [investments]
+      summary: Upsert investment positions for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertInvestmentPositionsBody" }
+      responses:
+        "200":
+          description: Upserted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpsertInvestmentPositionsResult" }
+        "400":
+          description: Invalid body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /reconciliations/{year}/{month}:
+    get:
+      operationId: getReconciliation
+      tags: [reconciliations]
+      summary: Compute the reconciliation view for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Reconciliation view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciliationView" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /faturamento/{year}/{month}:
+    get:
+      operationId: getMonthlyBilling
+      tags: [faturamento]
+      summary: Get manual accrual billing for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Monthly billing record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyBilling" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Billing record not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    put:
+      operationId: saveMonthlyBilling
+      tags: [faturamento]
+      summary: Upsert manual accrual billing for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonthlyBillingInput" }
+      responses:
+        "200":
+          description: Monthly billing saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyBilling" }
+        "400":
+          description: Invalid period or body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /closing/{year}/{month}/validate:
+    post:
+      operationId: validateClosing
+      tags: [closing]
+      summary: Run technical pre-conditions and promote period to validated (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Validated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidateSuccess" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "422":
+          description: Pending checks
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidateFailure" }
+
+  /closing/{year}/{month}/reopen:
+    post:
+      operationId: reopenClosing
+      tags: [closing]
+      summary: Reopen a published period with an audited reason (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClosingReopenInput" }
+      responses:
+        "200":
+          description: Reopened
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClosingReopenResult" }
+        "400":
+          description: Invalid period or body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Period is not currently published
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /closing/{year}/{month}/publish:
+    post:
+      operationId: publishClosing
+      tags: [closing]
+      summary: Publish a validated period after the executive commentary gate passes (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishSuccess" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Period is already published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishFailure" }
+        "422":
+          description: Period state or published-commentary gate blocks publication
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishFailure" }
+
+  /commentaries/{year}/{month}/published:
+    get:
+      operationId: getPublishedCommentary
+      tags: [commentaries]
+      summary: Get the published executive commentary for a period
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Published commentary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishedCommentary" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: No published commentary for the period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /commentaries/{year}/{month}:
+    get:
+      operationId: getMonthlyCommentary
+      tags: [commentaries]
+      summary: Get the full monthly commentary record (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Full commentary record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyCommentary" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Commentary record not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    put:
+      operationId: saveMonthlyCommentaryDraft
+      tags: [commentaries]
+      summary: Save the operator's commentary draft for a period (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonthlyCommentaryDraftInput" }
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyCommentary" }
+        "400":
+          description: Invalid period or body
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /commentaries/{year}/{month}/publish:
+    post:
+      operationId: publishMonthlyCommentary
+      tags: [commentaries]
+      summary: Publish the current edited commentary body (admin)
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Commentary published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyCommentary" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "403":
+          description: Forbidden
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Commentary record not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Commentary is already published
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "422":
+          description: Edited commentary is empty
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /receivables/imports:
+    get:
+      operationId: listReceivablesImports
+      tags: [receivables]
+      summary: List recent receivables imports (admin)
+      responses:
+        "200":
+          description: Imports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReceivablesImportSummary" }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/imports/preview:
+    post:
+      operationId: previewReceivablesImport
+      tags: [receivables]
+      summary: Upload a Conta Azul receivables XLS/XLSX and get a parsed preview (admin)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Conta Azul receivables export (.xls or .xlsx)
+                referenceDate:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+                  description: Reference date for aging calculation (defaults to today)
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceivablesPreview" }
+        "400": { description: Could not parse file, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/imports/{id}/preview:
+    get:
+      operationId: getReceivablesImportPreview
+      tags: [receivables]
+      summary: Resume a pending receivables import preview (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: referenceDate
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+      responses:
+        "200":
+          description: Preview
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReceivablesPreview" } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: Not pending, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/imports/{id}/cancel:
+    post:
+      operationId: cancelReceivablesImport
+      tags: [receivables]
+      summary: Cancel a pending receivables import preview (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  importId: { type: integer }
+                  status: { $ref: "#/components/schemas/ImportStatus" }
+                required: [importId, status]
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: Not in pending state, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/imports/confirm:
+    post:
+      operationId: confirmReceivablesImport
+      tags: [receivables]
+      summary: Persist a previously previewed receivables import (admin) — supersedes the previous current snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmReceivablesImportBody" }
+      responses:
+        "200":
+          description: Imported
+          content: { application/json: { schema: { $ref: "#/components/schemas/ConfirmReceivablesImportResult" } } }
+        "400": { description: Invalid body, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/current:
+    get:
+      operationId: getReceivablesCurrent
+      tags: [receivables]
+      summary: Current receivables snapshot + aging summary (admin)
+      parameters:
+        - in: query
+          name: referenceDate
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+      responses:
+        "200":
+          description: Snapshot
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReceivablesCurrent" } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/manual-adjustments:
+    get:
+      operationId: listManualReceivableAdjustments
+      tags: [receivables]
+      summary: List manual receivable adjustments (admin)
+      responses:
+        "200":
+          description: Adjustments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ManualReceivableAdjustment" }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    post:
+      operationId: createManualReceivableAdjustment
+      tags: [receivables]
+      summary: Create a manual receivable adjustment (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertManualReceivableAdjustmentBody" }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManualReceivableAdjustment" } } }
+        "400": { description: Invalid body, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /receivables/manual-adjustments/{id}:
+    patch:
+      operationId: updateManualReceivableAdjustment
+      tags: [receivables]
+      summary: Update a manual receivable adjustment (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchManualReceivableAdjustmentBody" }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManualReceivableAdjustment" } } }
+        "400": { description: Invalid, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "401": { description: Not authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "404": { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+
+  /dashboard/published-periods:
+    get:
+      operationId: getPublishedPeriods
+      tags: [dashboard]
+      summary: List periods published to viewers (authenticated, read-only)
+      description: >
+        Periods in `published` state, oldest first. This is the only period list a
+        viewer may see — the admin-only closing routes expose every state. Clients use
+        it to restrict month navigation to months a viewer is allowed to open.
+      responses:
+        "200":
+          description: Published periods
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishedPeriodsResponse" }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /cashflow/{year}/{month}:
+    get:
+      operationId: getCashflowReport
+      tags: [cashflow]
+      summary: Managerial cashflow report and available funds for a period
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      responses:
+        "200":
+          description: Cashflow report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashflowReport" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Period not published for viewers
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /dashboard/{year}/{month}/investments:
+    get:
+      operationId: getDashboardInvestments
+      tags: [dashboard]
+      summary: Executive portfolio summary for a PUBLISHED period (authenticated)
+      description: >
+        Viewer-facing counterpart of /investments/summary/{year}/{month}. It returns the
+        identical payload — one shared aggregator produces both, so the numbers cannot
+        diverge — but only when the period is in `published` state.
+
+        Any other state (draft, validated, reopened) and any period that was never
+        opened return 404 indistinguishably, so a viewer cannot infer whether
+        unpublished data exists. The gate reads the period record's state, never the
+        presence of data: a published period with no positions returns a valid empty
+        summary rather than 404.
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Portfolio summary for the published period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvestmentSummaryResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Period not published
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /dashboard/{year}/{month}/receivables:
+    get:
+      operationId: getDashboardReceivables
+      tags: [dashboard, receivables]
+      summary: Read-only receivables position for a PUBLISHED period (authenticated)
+      description: >
+        Viewer-safe counterpart of /receivables/current. The period state is checked
+        before any receivables read. Successful snapshots are associated with the
+        immediately preceding closing month derived from their stored referenceDate,
+        so a snapshot dated 2026-09-01 belongs to the 2026-08 closing period. When
+        more than one successful snapshot maps to the same period, the most recently
+        imported snapshot is used, ordered by importedAt and then by id.
+
+        The endpoint never accepts a referenceDate override and omits import metadata,
+        raw payloads and manual-adjustment operations. If the published period has no
+        matching snapshot, it returns a valid empty response. Any other
+        period state (draft, validated, reopened or missing) returns 404.
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100, multipleOf: 1 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, multipleOf: 1 }
+      responses:
+        "200":
+          description: Viewer-safe receivables position for the published period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardReceivablesResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Period not published
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Current snapshot is ambiguous or inconsistent
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /dashboard/{year}/{month}/kpis:
+    get:
+      operationId: getDashboardKpis
+      tags: [dashboard]
+      summary: Executive KPI summary for a PUBLISHED period (authenticated)
+      description: >
+        Returns the executive performance and financial-position KPIs,
+        exact-calendar MoM/YoY comparisons, calendar-year billing, rolling 12-month
+        analytical series and a published-only receivables series derived from stored
+        snapshot reference dates. The selected period is checked for `published` state
+        before any financial aggregation. Missing billing in an otherwise published
+        period is represented by a null Faturamento value and does not suppress the
+        other KPIs. Missing receivables remain null and are never coerced to zero.
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Executive KPI summary for the published period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardKpisResponse" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Period not published
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "409":
+          description: Selected receivables snapshot is inconsistent
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /dashboard/{year}/{month}/faturamento:
+    get:
+      operationId: getDashboardMonthlyBilling
+      tags: [dashboard, faturamento]
+      summary: Manual accrual billing for a PUBLISHED period (authenticated)
+      description: >
+        Returns only Serviços, Produtos and their derived total when the period
+        is published. Draft, validated, reopened and unknown periods return 404
+        indistinguishably. This informational accrual data never feeds cashflow,
+        the managerial DRE, operating result or reconciliation.
+      parameters:
+        - in: path
+          name: year
+          required: true
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: path
+          name: month
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Billing values for the published period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishedMonthlyBilling" }
+        "400":
+          description: Invalid period
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "401":
+          description: Not authenticated
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404":
+          description: Period not published or billing not filled
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status: { type: string }
+      required: [status]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
+
+    UserRole:
+      type: string
+      enum: [admin, viewer]
+
+    LoginBody:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+      required: [email, password]
+
+    CurrentUser:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+      required: [id, email, name, role]
+
+    UserSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+      required: [id, email, name, role, isActive, createdAt]
+
+    CreateUserBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 200 }
+        role: { $ref: "#/components/schemas/UserRole" }
+      required: [name, email, password, role]
+
+    UpdateUserPasswordBody:
+      type: object
+      properties:
+        password: { type: string, minLength: 8, maxLength: 200 }
+      required: [password]
+
+    PeriodState:
+      type: string
+      enum: [draft, validated, published, reopened]
+
+    ClosingStatus:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { $ref: "#/components/schemas/PeriodState" }
+        validatedAt: { type: ["string", "null"], format: date-time }
+        publishedAt: { type: ["string", "null"], format: date-time }
+      required: [year, month, state]
+
+    YearMonth:
+      type: object
+      properties:
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+      required: [year, month]
+
+    CommentaryStatus:
+      type: string
+      enum: [draft, edited, published]
+
+    CommentaryGenerator:
+      type: string
+      enum: [rule_based, llm]
+
+    MonthlyCommentaryDraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        body: { type: string }
+      required: [body]
+
+    MonthlyCommentary:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        generatedCommentary: { type: ["string", "null"] }
+        editedCommentary: { type: ["string", "null"] }
+        publishedCommentary: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/CommentaryStatus" }
+        generator: { $ref: "#/components/schemas/CommentaryGenerator" }
+        generatorMeta:
+          type: ["object", "null"]
+          additionalProperties: true
+        editedBy: { type: ["integer", "null"] }
+        publishedBy: { type: ["integer", "null"] }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        - year
+        - month
+        - generatedCommentary
+        - editedCommentary
+        - publishedCommentary
+        - status
+        - generator
+        - generatorMeta
+        - editedBy
+        - publishedBy
+        - publishedAt
+        - createdAt
+        - updatedAt
+
+    PublishedCommentary:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        publishedCommentary: { type: string, minLength: 1 }
+        publishedAt: { type: ["string", "null"], format: date-time }
+      required: [year, month, publishedCommentary, publishedAt]
+
+    MonthlyBillingInput:
+      type: object
+      additionalProperties: false
+      properties:
+        servicos:
+          type: string
+          pattern: '^\d{1,13}(\.\d{1,2})?$'
+          description: Non-negative BRL decimal with at most two fraction digits.
+        produtos:
+          type: string
+          pattern: '^\d{1,13}(\.\d{1,2})?$'
+          description: Non-negative BRL decimal with at most two fraction digits.
+      required: [servicos, produtos]
+
+    MonthlyBilling:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        servicos: { type: string }
+        produtos: { type: string }
+        total: { type: string }
+        updatedBy: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [year, month, servicos, produtos, total, updatedBy, createdAt, updatedAt]
+
+    PublishedMonthlyBilling:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        servicos: { type: string }
+        produtos: { type: string }
+        total: { type: string }
+      required: [year, month, servicos, produtos, total]
+
+    CashflowAvailableFunds:
+      type: object
+      additionalProperties: false
+      properties:
+        cashInAccounts: { type: ["number", "null"] }
+        investmentsNet: { type: ["number", "null"] }
+        total: { type: ["number", "null"] }
+      required: [cashInAccounts, investmentsNet, total]
+
+    CashflowImportInfo:
+      type: object
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        filename: { type: string }
+        importedAt: { type: string, format: date-time }
+      required: [id, filename, importedAt]
+
+    CashflowLatestAvailable:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+      required: [year, month]
+
+    CashflowTotals:
+      type: object
+      additionalProperties: false
+      properties:
+        entradas: { type: number }
+        saidas: { type: number }
+        resultado: { type: number }
+        saldoFinal: { type: ["number", "null"] }
+      required: [entradas, saidas, resultado, saldoFinal]
+
+    CashflowOperatingSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        receitaOperacional: { type: number }
+        receitaFinanceira: { type: number }
+        cpv: { type: number }
+        margemBruta: { type: number }
+        despesasOperacionais: { type: number }
+        resultadoOperacional: { type: number }
+        nonOperatingMovements: { type: number }
+      required:
+        - receitaOperacional
+        - receitaFinanceira
+        - cpv
+        - margemBruta
+        - despesasOperacionais
+        - resultadoOperacional
+        - nonOperatingMovements
+
+    CashflowSourceBreakdownItem:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        amount: { type: number }
+      required: [sourceCategoryId, rawName, rawPath, amount]
+
+    CashflowCategoryNode:
+      type: object
+      additionalProperties: false
+      properties:
+        managerialCategoryId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        parentId: { type: ["integer", "null"] }
+        kind: { type: string }
+        affectsOperatingResult: { type: boolean }
+        sortOrder: { type: integer }
+        amount: { type: number }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowCategoryNode" }
+        sourceBreakdown:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowSourceBreakdownItem" }
+      required:
+        - managerialCategoryId
+        - code
+        - name
+        - parentId
+        - kind
+        - affectsOperatingResult
+        - sortOrder
+        - amount
+        - children
+        - sourceBreakdown
+
+    CashflowUnmappedItem:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        amount: { type: number }
+      required: [sourceCategoryId, rawName, rawPath, amount]
+
+    CashflowReport:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        hasData: { type: boolean }
+        importInfo:
+          oneOf:
+            - $ref: "#/components/schemas/CashflowImportInfo"
+            - type: "null"
+        latestAvailable:
+          oneOf:
+            - $ref: "#/components/schemas/CashflowLatestAvailable"
+            - type: "null"
+        totals: { $ref: "#/components/schemas/CashflowTotals" }
+        operatingSummary: { $ref: "#/components/schemas/CashflowOperatingSummary" }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowCategoryNode" }
+        unmapped:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowUnmappedItem" }
+        availableFunds: { $ref: "#/components/schemas/CashflowAvailableFunds" }
+        operatingAnalysis: { $ref: "#/components/schemas/DashboardOperatingAnalysis" }
+      required:
+        - year
+        - month
+        - hasData
+        - importInfo
+        - latestAvailable
+        - totals
+        - operatingSummary
+        - categories
+        - unmapped
+        - availableFunds
+        - operatingAnalysis
+
+    DashboardKpiMetric:
+      type: object
+      additionalProperties: false
+      description: >
+        One executive money metric. Percentages are decimal fractions and are
+        emitted only when the exact comparison value is positive. Delta fields
+        are BRL differences emitted only when the exact comparison value is zero
+        or negative. Missing exact comparison periods leave both fields null.
+      properties:
+        value:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        momPct: { type: ["number", "null"] }
+        momDelta:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        yoyPct: { type: ["number", "null"] }
+        yoyDelta:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [value, momPct, momDelta, yoyPct, yoyDelta]
+
+    DashboardRunwayMetric:
+      type: object
+      additionalProperties: false
+      description: >
+        Months covered by Saldo Total divided by the average absolute cash
+        outflows from published months in the three-calendar-month window ending
+        in the represented period. Percentage comparisons require a positive
+        exact reference; otherwise the delta is expressed in months.
+      properties:
+        value: { type: ["number", "null"] }
+        monthsUsed: { type: integer, minimum: 0, maximum: 3 }
+        momPct: { type: ["number", "null"] }
+        momDelta: { type: ["number", "null"] }
+        yoyPct: { type: ["number", "null"] }
+        yoyDelta: { type: ["number", "null"] }
+      required: [value, monthsUsed, momPct, momDelta, yoyPct, yoyDelta]
+
+    DashboardYoYMoneyMetric:
+      type: object
+      additionalProperties: false
+      properties:
+        value:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        yoyPct: { type: ["number", "null"] }
+        yoyDelta:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [value, yoyPct, yoyDelta]
+
+    DashboardBillingSeriesEntry:
+      type: object
+      additionalProperties: false
+      description: >
+        Published-only Faturamento totals for the same calendar month in the
+        selected year and prior year. Null means unpublished or unfilled and
+        must render as a chart gap, never as zero.
+      properties:
+        month: { type: integer, minimum: 1, maximum: 12 }
+        selectedYearTotal:
+          type: ["string", "null"]
+          pattern: '^\d{1,15}\.\d{2}$'
+        previousYearTotal:
+          type: ["string", "null"]
+          pattern: '^\d{1,15}\.\d{2}$'
+      required: [month, selectedYearTotal, previousYearTotal]
+
+    DashboardMonthlyAnalytics:
+      type: object
+      additionalProperties: false
+      description: >
+        Published monthly values used by the analytical Dashboard tiles.
+        Faturamento is nullable when the published period has no billing input.
+        Margem operacional is a decimal fraction and is null when cash-basis
+        operating revenue is zero or negative.
+      properties:
+        faturamento:
+          type: ["string", "null"]
+          pattern: '^\d{1,15}\.\d{2}$'
+        receitaRecebida:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        receitaLiquida:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        resultadoOperacional:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        geracaoCaixa:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        margemOperacional:
+          type: ["number", "null"]
+      required:
+        - faturamento
+        - receitaRecebida
+        - receitaLiquida
+        - resultadoOperacional
+        - geracaoCaixa
+        - margemOperacional
+
+    DashboardMonthlySeriesEntry:
+      type: object
+      additionalProperties: false
+      description: >
+        Published-only analytical values for the same calendar month in the
+        selected year and prior year. Null means the period is unpublished or
+        absent and must render as a chart gap, never as zero.
+      properties:
+        month: { type: integer, minimum: 1, maximum: 12 }
+        selectedYear:
+          anyOf:
+            - { $ref: "#/components/schemas/DashboardMonthlyAnalytics" }
+            - { type: "null" }
+        previousYear:
+          anyOf:
+            - { $ref: "#/components/schemas/DashboardMonthlyAnalytics" }
+            - { type: "null" }
+      required: [month, selectedYear, previousYear]
+
+    DashboardOperatingExpenseCompositionEntry:
+      type: object
+      additionalProperties: false
+      description: >
+        Selected-month operating expense rolled up to an existing top-level
+        managerial group. Amounts preserve their accounting sign.
+      properties:
+        code: { type: string }
+        name: { type: string }
+        amount:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [code, name, amount]
+
+    DashboardAvailableFunds:
+      type: object
+      additionalProperties: false
+      properties:
+        cashInAccounts:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        investmentsNet:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [cashInAccounts, investmentsNet]
+
+    DashboardOperatingCostBreakdown:
+      type: object
+      additionalProperties: false
+      properties:
+        equipe:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        deslocamento:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        materiais:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        instrumentos:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        total:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [equipe, deslocamento, materiais, instrumentos, total]
+
+    DashboardOperatingStructureBreakdown:
+      type: object
+      additionalProperties: false
+      properties:
+        sedeAdministrativo:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        socios:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        outros:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        total:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+      required: [sedeAdministrativo, socios, outros, total]
+
+    DashboardOperatingAnalysis:
+      type: object
+      additionalProperties: false
+      description: >
+        Shared integer-cent operating analysis used by Dashboard and Fluxo de
+        Caixa. Costs and structure are sign-inverted accounting expenses so that
+        Custo Total do Serviço + Estrutura + Resultado equals Receita Líquida
+        exactly in cents. Margin is null when Receita Líquida is non-positive.
+      properties:
+        receitaRecebida:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        impostosOperacionais:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        receitaLiquida:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        custoTotalServico:
+          { $ref: "#/components/schemas/DashboardOperatingCostBreakdown" }
+        estrutura:
+          { $ref: "#/components/schemas/DashboardOperatingStructureBreakdown" }
+        resultadoOperacional:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        margemOperacional: { type: ["number", "null"] }
+      required:
+        - receitaRecebida
+        - impostosOperacionais
+        - receitaLiquida
+        - custoTotalServico
+        - estrutura
+        - resultadoOperacional
+        - margemOperacional
+
+    DashboardBillingBreakdown:
+      type: object
+      additionalProperties: false
+      properties:
+        servicos: { $ref: "#/components/schemas/DashboardYoYMoneyMetric" }
+        produtos: { $ref: "#/components/schemas/DashboardYoYMoneyMetric" }
+      required: [servicos, produtos]
+
+    DashboardRollingSeriesEntry:
+      type: object
+      additionalProperties: false
+      description: >
+        One of the 12 exact calendar slots ending in the selected period. Values
+        are null for unpublished periods and remain chart gaps.
+      properties:
+        year: { type: integer }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        values:
+          anyOf:
+            - { $ref: "#/components/schemas/DashboardMonthlyAnalytics" }
+            - { type: "null" }
+      required: [year, month, values]
+
+    DashboardReceivablesSeriesEntry:
+      type: object
+      additionalProperties: false
+      description: >
+        Receivables position derived at read time from the most recent successful
+        snapshot whose referenceDate maps to this published closing period.
+      properties:
+        year: { type: integer }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        referenceDate: { type: string, format: date }
+        totalOpenAmount:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        overdueOpenAmount:
+          type: string
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        totalRows: { type: integer, minimum: 0 }
+        clientCount: { type: integer, minimum: 0 }
+      required:
+        - year
+        - month
+        - referenceDate
+        - totalOpenAmount
+        - overdueOpenAmount
+        - totalRows
+        - clientCount
+
+    DashboardKpisResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        faturamento: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        receitaRecebida: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        resultadoOperacional: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        geracaoCaixa: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        folegoCaixa: { $ref: "#/components/schemas/DashboardRunwayMetric" }
+        saldoTotal: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        resultadoGerencial: { $ref: "#/components/schemas/DashboardKpiMetric" }
+        availableFunds: { $ref: "#/components/schemas/DashboardAvailableFunds" }
+        receivablesPosition:
+          anyOf:
+            - { $ref: "#/components/schemas/DashboardReceivablesSeriesEntry" }
+            - { type: "null" }
+        combinedPositionTotal:
+          type: ["string", "null"]
+          pattern: '^-?\d{1,15}\.\d{2}$'
+        receivablesSeries:
+          type: array
+          items:
+            { $ref: "#/components/schemas/DashboardReceivablesSeriesEntry" }
+        operatingAnalysis: { $ref: "#/components/schemas/DashboardOperatingAnalysis" }
+        billingBreakdown: { $ref: "#/components/schemas/DashboardBillingBreakdown" }
+        faturamentoSeries:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items: { $ref: "#/components/schemas/DashboardBillingSeriesEntry" }
+        monthlySeries:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items: { $ref: "#/components/schemas/DashboardMonthlySeriesEntry" }
+        rollingSeries:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            { $ref: "#/components/schemas/DashboardRollingSeriesEntry" }
+        rollingMarginAverage: { type: ["number", "null"] }
+      required:
+        - year
+        - month
+        - faturamento
+        - receitaRecebida
+        - resultadoOperacional
+        - geracaoCaixa
+        - folegoCaixa
+        - saldoTotal
+        - resultadoGerencial
+        - availableFunds
+        - receivablesPosition
+        - combinedPositionTotal
+        - receivablesSeries
+        - operatingAnalysis
+        - billingBreakdown
+        - faturamentoSeries
+        - monthlySeries
+        - rollingSeries
+        - rollingMarginAverage
+
+    ManagerialCategoryKind:
+      type: string
+      enum:
+        - revenue
+        - revenue_financial
+        - expense
+        - profit_distribution
+        - capex
+        - investment_movement
+        - bank_transfer
+        - other
+
+    ManagerialCategory:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        namePt: { type: string }
+        parentId: { type: ["integer", "null"] }
+        kind: { $ref: "#/components/schemas/ManagerialCategoryKind" }
+        affectsOperatingResult: { type: boolean }
+        sortOrder: { type: integer }
+      required: [id, code, namePt, parentId, kind, affectsOperatingResult, sortOrder]
+
+    MappingRow:
+      type: object
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        normalizedName: { type: string }
+        firstSeenAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        isNew:
+          type: boolean
+          description: |
+            Derived: true when the source category has no cashflow entry
+            (current or historical) belonging to a successful import.
+        currentMapping:
+          oneOf:
+            - type: "null"
+            - type: object
+              properties:
+                managerialCategoryId: { type: integer }
+                managerialCategoryCode: { type: string }
+                managerialCategoryName: { type: string }
+                validFromYear: { type: integer }
+                validFromMonth: { type: integer }
+                validToYear: { type: ["integer", "null"] }
+                validToMonth: { type: ["integer", "null"] }
+                personId: { type: ["integer", "null"] }
+                personName: { type: ["string", "null"] }
+                compensationType:
+                  oneOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/CompensationType"
+              required:
+                - managerialCategoryId
+                - managerialCategoryCode
+                - managerialCategoryName
+                - validFromYear
+                - validFromMonth
+                - personId
+                - personName
+                - compensationType
+        nextMapping:
+          description: Próxima vigência futura, somente quando não há mapeamento atual.
+          oneOf:
+            - type: "null"
+            - type: object
+              properties:
+                managerialCategoryCode: { type: string }
+                managerialCategoryName: { type: string }
+                validFromYear: { type: integer }
+                validFromMonth: { type: integer }
+              required: [managerialCategoryCode, managerialCategoryName, validFromYear, validFromMonth]
+        sampleAmounts:
+          type: array
+          items:
+            type: object
+            properties:
+              year: { type: integer }
+              month: { type: integer }
+              amount: { type: string, description: "Decimal as string in BRL, dot decimal separator" }
+            required: [year, month, amount]
+      required:
+        - sourceCategoryId
+        - rawName
+        - rawPath
+        - normalizedName
+        - firstSeenAt
+        - lastSeenAt
+        - isNew
+        - currentMapping
+        - sampleAmounts
+
+    BulkMappingsBody:
+      type: object
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            properties:
+              sourceCategoryId: { type: integer }
+              managerialCategoryId: { type: integer }
+              validFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+              validFromMonth: { type: integer, minimum: 1, maximum: 12 }
+              validToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+              validToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+              notes: { type: ["string", "null"] }
+              personId: { type: ["integer", "null"] }
+              compensationType:
+                oneOf:
+                  - type: "null"
+                  - $ref: "#/components/schemas/CompensationType"
+            required:
+              - sourceCategoryId
+              - managerialCategoryId
+              - validFromYear
+              - validFromMonth
+      required: [items]
+
+    BulkMappingsResult:
+      type: object
+      properties:
+        created: { type: integer }
+        updated: { type: integer }
+      required: [created, updated]
+
+    ImportStatus:
+      type: string
+      enum: [pending_confirmation, success, failed, cancelled]
+
+    ImportSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        originalFilename: { type: string }
+        fileHash: { type: string }
+        bytes: { type: integer }
+        rowCount: { type: integer }
+        importedAt: { type: string, format: date-time }
+        importedByName: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/ImportStatus" }
+        coveredPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/YearMonth" }
+      required:
+        - id
+        - kind
+        - originalFilename
+        - fileHash
+        - bytes
+        - rowCount
+        - importedAt
+        - importedByName
+        - status
+        - coveredPeriods
+
+    BlockedPeriod:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { $ref: "#/components/schemas/PeriodState" }
+      required: [year, month, state]
+
+    PreviewMonthlyTotal:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        inflow: { type: string }
+        outflow: { type: string }
+        net: { type: string }
+        saldoFinalCaixa: { type: ["string", "null"] }
+        saldoInicialCaixa: { type: ["string", "null"] }
+        hasMovement: { type: boolean }
+      required: [year, month, inflow, outflow, net, saldoFinalCaixa, saldoInicialCaixa, hasMovement]
+
+    PreviewCategoryNew:
+      type: object
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        sampleAmount: { type: string }
+        fullyCovered:
+          type: boolean
+          description: |
+            True when existing mappings cover every competence in which this
+            category has an amount in the file (same rule used by confirmation).
+      required: [sourceCategoryId, rawName, rawPath, sampleAmount, fullyCovered]
+      description: |
+        Source category never used by a confirmed (success) import. It may
+        already be mapped; only fullyCovered=false blocks confirmation.
+
+    PreviewCategoryMapped:
+      type: object
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        managerialCategoryId: { type: integer }
+        managerialCategoryName: { type: string }
+        managerialCategoryCode: { type: string }
+        sampleAmount: { type: string }
+      required:
+        - sourceCategoryId
+        - rawName
+        - rawPath
+        - managerialCategoryId
+        - managerialCategoryName
+        - managerialCategoryCode
+        - sampleAmount
+
+    PreviewCategoryUnmapped:
+      type: object
+      properties:
+        sourceCategoryId: { type: integer }
+        rawName: { type: string }
+        rawPath: { type: string }
+        sampleAmount: { type: string }
+      required: [sourceCategoryId, rawName, rawPath, sampleAmount]
+
+    PreviewCategoryGroups:
+      type: object
+      properties:
+        new:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewCategoryNew" }
+        mapped:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewCategoryMapped" }
+        unmapped:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewCategoryUnmapped" }
+      required: [new, mapped, unmapped]
+
+    CashflowAuthoritativeRange:
+      type: object
+      properties:
+        year: { type: integer }
+        startMonth: { type: integer, minimum: 1, maximum: 12 }
+        endMonth: { type: integer, minimum: 1, maximum: 12 }
+      required: [year, startMonth, endMonth]
+
+    CashflowImportDelta:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [managerial_category, inflows, outflows, operating_result, cash_generation]
+        code: { type: string }
+        label: { type: string }
+        currentValue: { type: string }
+        incomingValue: { type: string }
+        delta: { type: string }
+      required: [kind, code, label, currentValue, incomingValue, delta]
+
+    CashflowPeriodImpact:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        state: { $ref: "#/components/schemas/PeriodState" }
+        comparison:
+          type: string
+          enum: [unchanged, changed, pending_mapping, anomaly]
+        willReplace: { type: boolean }
+        hasMaterialChange: { type: boolean }
+        deltas:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowImportDelta" }
+        warning: { type: ["string", "null"] }
+        valueAtRisk: { type: ["string", "null"] }
+      required:
+        - year
+        - month
+        - state
+        - comparison
+        - willReplace
+        - hasMaterialChange
+        - deltas
+        - warning
+        - valueAtRisk
+
+    CashflowPreview:
+      type: object
+      properties:
+        importId: { type: integer }
+        originalFilename: { type: string }
+        fileHash: { type: string }
+        bytes: { type: integer }
+        parsedRowCount: { type: integer }
+        alreadyImported: { type: boolean }
+        existingImportId: { type: ["integer", "null"] }
+        coveredPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/YearMonth" }
+        excludedPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/YearMonth" }
+        authoritativeRange: { $ref: "#/components/schemas/CashflowAuthoritativeRange" }
+        headerPaddingPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/YearMonth" }
+        periodImpacts:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowPeriodImpact" }
+        blockedPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/BlockedPeriod" }
+        confirmationBlocked: { type: boolean }
+        blockingMessage: { type: ["string", "null"] }
+        monthlyTotals:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewMonthlyTotal" }
+        categories: { $ref: "#/components/schemas/PreviewCategoryGroups" }
+        warnings:
+          type: array
+          items: { type: string }
+        errors:
+          type: array
+          items: { type: string }
+      required:
+        - importId
+        - originalFilename
+        - fileHash
+        - bytes
+        - parsedRowCount
+        - alreadyImported
+        - existingImportId
+        - coveredPeriods
+        - excludedPeriods
+        - authoritativeRange
+        - headerPaddingPeriods
+        - periodImpacts
+        - blockedPeriods
+        - confirmationBlocked
+        - blockingMessage
+        - monthlyTotals
+        - categories
+        - warnings
+        - errors
+
+    ConfirmImportBody:
+      type: object
+      properties:
+        importId: { type: integer }
+      required: [importId]
+
+    ConfirmImportResult:
+      type: object
+      properties:
+        importId: { type: integer }
+        rowsInserted: { type: integer }
+        rowsSuperseded: { type: integer }
+        periodsAffected:
+          type: array
+          items: { $ref: "#/components/schemas/YearMonth" }
+      required: [importId, rowsInserted, rowsSuperseded, periodsAffected]
+
+    BlockedImportResponse:
+      type: object
+      properties:
+        error: { type: string }
+        blockedPeriods:
+          type: array
+          items: { $ref: "#/components/schemas/BlockedPeriod" }
+        periodImpacts:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowPeriodImpact" }
+      required: [error, blockedPeriods, periodImpacts]
+
+    UnmappedImportResponse:
+      type: object
+      properties:
+        error: { type: string }
+        unmapped:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewCategoryUnmapped" }
+      required: [error, unmapped]
+
+    CashAccountKind:
+      type: string
+      enum: [bank, cash]
+
+    CashAccount:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/CashAccountKind" }
+        displayOrder: { type: integer }
+        includedInCashflowTotal: { type: boolean }
+        activeFromYear: { type: integer }
+        activeFromMonth: { type: integer }
+        activeToYear: { type: ["integer", "null"] }
+        activeToMonth: { type: ["integer", "null"] }
+        notes: { type: ["string", "null"] }
+      required:
+        - id
+        - name
+        - kind
+        - displayOrder
+        - includedInCashflowTotal
+        - activeFromYear
+        - activeFromMonth
+        - activeToYear
+        - activeToMonth
+        - notes
+
+    UpsertCashAccountBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        kind: { $ref: "#/components/schemas/CashAccountKind" }
+        displayOrder: { type: integer, minimum: 0, maximum: 9999 }
+        includedInCashflowTotal: { type: boolean }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+      required: [name, kind, activeFromYear, activeFromMonth]
+
+    PatchCashAccountBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        kind: { $ref: "#/components/schemas/CashAccountKind" }
+        displayOrder: { type: integer, minimum: 0, maximum: 9999 }
+        includedInCashflowTotal: { type: boolean }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+
+    CashBalanceRow:
+      type: object
+      properties:
+        cashAccountId: { type: integer }
+        accountName: { type: string }
+        kind: { $ref: "#/components/schemas/CashAccountKind" }
+        includedInCashflowTotal: { type: boolean }
+        displayOrder: { type: integer }
+        balance: { type: ["string", "null"], description: "Decimal as string in BRL" }
+        enteredAt: { type: ["string", "null"], format: date-time }
+        enteredByName: { type: ["string", "null"] }
+      required:
+        - cashAccountId
+        - accountName
+        - kind
+        - includedInCashflowTotal
+        - displayOrder
+        - balance
+        - enteredAt
+        - enteredByName
+
+    CashBalancesResponse:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/CashBalanceRow" }
+      required: [year, month, rows]
+
+    UpsertCashBalancesBody:
+      type: object
+      properties:
+        balances:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            properties:
+              cashAccountId: { type: integer }
+              balance: { type: string, description: "Decimal as string, dot decimal separator" }
+            required: [cashAccountId, balance]
+      required: [balances]
+
+    UpsertCashBalancesResult:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        upserted: { type: integer }
+      required: [year, month, upserted]
+
+    InvestmentProductKind:
+      type: string
+      enum: [fundo, cdb, rdb, poupanca, outros]
+
+    InvestmentBank:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        displayOrder: { type: integer }
+        active: { type: boolean }
+      required: [id, name, displayOrder, active]
+
+    UpsertInvestmentBankBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        displayOrder: { type: integer, minimum: 0, maximum: 9999 }
+        active: { type: boolean }
+      required: [name]
+
+    PatchInvestmentBankBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        displayOrder: { type: integer, minimum: 0, maximum: 9999 }
+        active: { type: boolean }
+
+    InvestmentProduct:
+      type: object
+      properties:
+        id: { type: integer }
+        bankId: { type: integer }
+        bankName: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/InvestmentProductKind" }
+        noteNumber: { type: ["string", "null"] }
+        startDate: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        principalAmount: { type: ["string", "null"] }
+        activeFromYear: { type: integer }
+        activeFromMonth: { type: integer }
+        activeToYear: { type: ["integer", "null"] }
+        activeToMonth: { type: ["integer", "null"] }
+        notes: { type: ["string", "null"] }
+      required:
+        - id
+        - bankId
+        - bankName
+        - name
+        - kind
+        - noteNumber
+        - startDate
+        - dueDate
+        - principalAmount
+        - activeFromYear
+        - activeFromMonth
+        - activeToYear
+        - activeToMonth
+        - notes
+
+    UpsertInvestmentProductBody:
+      type: object
+      properties:
+        bankId: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        kind: { $ref: "#/components/schemas/InvestmentProductKind" }
+        noteNumber: { type: ["string", "null"], maxLength: 80 }
+        startDate: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        principalAmount: { type: ["string", "null"] }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+      required: [bankId, name, kind, activeFromYear, activeFromMonth]
+
+    PatchInvestmentProductBody:
+      type: object
+      properties:
+        bankId: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        kind: { $ref: "#/components/schemas/InvestmentProductKind" }
+        noteNumber: { type: ["string", "null"], maxLength: 80 }
+        startDate: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"] }
+        principalAmount: { type: ["string", "null"] }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+
+    InvestmentPositionRow:
+      type: object
+      properties:
+        investmentProductId: { type: integer }
+        productName: { type: string }
+        bankId: { type: integer }
+        bankName: { type: string }
+        kind: { $ref: "#/components/schemas/InvestmentProductKind" }
+        principalAmount: { type: ["string", "null"] }
+        grossValue: { type: ["string", "null"] }
+        irProvision: { type: ["string", "null"] }
+        netValue: { type: ["string", "null"] }
+        monthYield: { type: ["string", "null"] }
+        enteredAt: { type: ["string", "null"], format: date-time }
+        enteredByName: { type: ["string", "null"] }
+      required:
+        - investmentProductId
+        - productName
+        - bankId
+        - bankName
+        - kind
+        - principalAmount
+        - grossValue
+        - irProvision
+        - netValue
+        - monthYield
+        - enteredAt
+        - enteredByName
+
+    InvestmentPositionsResponse:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        isBaseMonth: { type: boolean, description: "Mês-base do histórico de investimentos (DEC-50)" }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/InvestmentPositionRow" }
+      required: [year, month, isBaseMonth, rows]
+
+    InvestmentSummaryBank:
+      type: object
+      properties:
+        bankId: { type: integer }
+        bankName: { type: string }
+        netValue: { type: string }
+      required: [bankId, bankName, netValue]
+
+    InvestmentSummaryProduct:
+      type: object
+      properties:
+        productId: { type: integer }
+        productName: { type: string }
+        bankName: { type: string }
+        startDate: { type: string, nullable: true }
+        effectivePrincipal: { type: string }
+        grossValue: { type: string, nullable: true }
+        irProvision: { type: string, nullable: true }
+        netValue: { type: string, nullable: true }
+        monthYield: { type: string, nullable: true }
+        monthReturn: { type: number, nullable: true, description: "Decimal fraction (0.0123 = 1.23%); null when undefined" }
+        accumulatedYield: { type: string, nullable: true, description: "grossValue − effectivePrincipal" }
+      required:
+        [productId, productName, bankName, startDate, effectivePrincipal, grossValue, irProvision, netValue, monthYield, monthReturn, accumulatedYield]
+
+    InvestmentSummarySeriesEntry:
+      type: object
+      description: >
+        One competência of the portfolio history. Monetary fields are ALL null
+        for a month with no recorded position (a real gap) — never interpolated
+        nor carried forward. monthYieldTotal may be negative and is never clamped.
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        isBaseMonth: { type: boolean }
+        grossTotal: { type: string, nullable: true }
+        netTotal: { type: string, nullable: true }
+        effectivePrincipalTotal: { type: string, nullable: true }
+        monthYieldTotal: { type: string, nullable: true, description: "May be negative; never clamped" }
+        monthReturn: { type: number, nullable: true, description: "Portfolio monthly return as decimal fraction; null when undefined" }
+      required:
+        [year, month, isBaseMonth, grossTotal, netTotal, effectivePrincipalTotal, monthYieldTotal, monthReturn]
+
+    PublishedPeriod:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        publishedAt: { type: string, format: date-time, nullable: true }
+      required: [year, month, publishedAt]
+
+    PublishedPeriodsResponse:
+      type: object
+      properties:
+        periods:
+          type: array
+          items: { $ref: "#/components/schemas/PublishedPeriod" }
+      required: [periods]
+
+    InvestmentSummaryResponse:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        isBaseMonth: { type: boolean }
+        grossTotal: { type: string }
+        irTotal: { type: string }
+        netTotal: { type: string }
+        effectivePrincipalTotal: { type: string }
+        monthYieldTotal: { type: ["string", "null"], description: "Null no mês-base do histórico (DEC-50)" }
+        aportesTotal: { type: string }
+        resgatesTotal: { type: string }
+        monthReturn: { type: number, nullable: true, description: "Portfolio monthly return as decimal fraction; null when undefined" }
+        ytdReturn: { type: number, nullable: true, description: "Compounded YTD return as decimal fraction; null when no month has a return" }
+        byBank:
+          type: array
+          items: { $ref: "#/components/schemas/InvestmentSummaryBank" }
+        byProduct:
+          type: array
+          items: { $ref: "#/components/schemas/InvestmentSummaryProduct" }
+        series:
+          type: array
+          description: >
+            Chronological history from the first competência with a recorded position
+            through the requested month, inclusive. Empty when no position exists at or
+            before the requested month.
+
+            The last entry always corresponds to the requested competência, and its
+            totals equal the top-level totals — EXCEPT when the requested month itself
+            has no recorded position. In that case the top-level fields keep their
+            established meaning and report "0.00" (the arithmetic sum of nothing), while
+            the series entry reports null (a genuine absence of data) so clients render
+            a discontinuity instead of a drop to zero. Treat the series as the source of
+            truth for "was anything recorded?".
+          items: { $ref: "#/components/schemas/InvestmentSummarySeriesEntry" }
+      required:
+        [year, month, isBaseMonth, grossTotal, irTotal, netTotal, effectivePrincipalTotal, monthYieldTotal, aportesTotal, resgatesTotal, monthReturn, ytdReturn, byBank, byProduct, series]
+
+    UpsertInvestmentPositionsBody:
+      type: object
+      properties:
+        positions:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            properties:
+              investmentProductId: { type: integer }
+              grossValue: { type: string }
+              irProvision: { type: string }
+              notes: { type: ["string", "null"], maxLength: 500 }
+            required: [investmentProductId, grossValue, irProvision]
+      required: [positions]
+
+    UpsertInvestmentPositionsResult:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        upserted: { type: integer }
+      required: [year, month, upserted]
+
+    InvestmentEventKind:
+      type: string
+      enum: [aporte, resgate]
+
+    InvestmentEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        investmentProductId: { type: integer }
+        year: { type: integer }
+        month: { type: integer }
+        kind: { $ref: "#/components/schemas/InvestmentEventKind" }
+        amount: { type: string }
+        notes: { type: ["string", "null"] }
+        enteredAt: { type: string, format: date-time }
+      required: [id, investmentProductId, year, month, kind, amount, notes, enteredAt]
+
+    CrossCheckStatus:
+      type: string
+      enum: [ok, warn, fail]
+
+    InvestmentCrossCheckDirection:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/CrossCheckStatus" }
+        csvAmount: { type: string }
+        manualAmount: { type: string }
+        difference: { type: string }
+        impliedIr: { type: string }
+        impliedIrPct: { type: number }
+        note: { type: string }
+      required: [status, csvAmount, manualAmount, difference]
+
+    InvestmentCrossCheckUnknown:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, warn] }
+        labels: { type: array, items: { type: string } }
+        totalAmount: { type: string }
+        note: { type: string }
+      required: [status, labels, totalAmount]
+
+    InvestmentCrossCheckResponse:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        hasCashflow: { type: boolean }
+        aporte: { $ref: "#/components/schemas/InvestmentCrossCheckDirection" }
+        resgate: { $ref: "#/components/schemas/InvestmentCrossCheckDirection" }
+        unknown: { $ref: "#/components/schemas/InvestmentCrossCheckUnknown" }
+        irCap: { type: number }
+      required: [year, month, hasCashflow, aporte, resgate, unknown, irCap]
+
+    UpsertInvestmentEventBody:
+      type: object
+      properties:
+        investmentProductId: { type: integer }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        kind: { $ref: "#/components/schemas/InvestmentEventKind" }
+        amount: { type: string }
+        notes: { type: ["string", "null"], maxLength: 500 }
+      required: [investmentProductId, year, month, kind, amount]
+
+    PatchInvestmentEventBody:
+      type: object
+      properties:
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        kind: { $ref: "#/components/schemas/InvestmentEventKind" }
+        amount: { type: string }
+        notes: { type: ["string", "null"], maxLength: 500 }
+
+    ReconciliationState:
+      type: string
+      enum: [no_cashflow, missing_cash_balances, ready]
+
+    ReconciliationStatus:
+      type: string
+      enum: [ok, warn, fail]
+
+    ReconciliationCashflowImport:
+      type: object
+      properties:
+        id: { type: integer }
+        originalFilename: { type: string }
+        importedAt: { type: string, format: date-time }
+      required: [id, originalFilename, importedAt]
+
+    ReconciliationMissingCashAccount:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+      required: [id, name]
+
+    ReconciliationMissingInvestmentProduct:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        bankName: { type: string }
+      required: [id, name, bankName]
+
+    BalanceIdentityState:
+      type: string
+      enum: [ok, fail, not_evaluable]
+
+    BalanceIdentity:
+      type: object
+      properties:
+        state: { $ref: "#/components/schemas/BalanceIdentityState" }
+        openingBalance: { type: ["string", "null"] }
+        currentInflows: { type: string }
+        currentOutflows: { type: string }
+        closingBalance: { type: ["string", "null"] }
+        residual: { type: ["string", "null"] }
+        tolerance: { type: string }
+        message: { type: string }
+      required:
+        - state
+        - openingBalance
+        - currentInflows
+        - currentOutflows
+        - closingBalance
+        - residual
+        - tolerance
+        - message
+
+    ReconciliationView:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { $ref: "#/components/schemas/ReconciliationState" }
+        cashflowImport:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReconciliationCashflowImport"
+        cashflowClosingBalance: { type: ["string", "null"] }
+        manualCashTotal: { type: ["string", "null"] }
+        totalInvestmentsNet: { type: ["string", "null"] }
+        difference: { type: ["string", "null"] }
+        status:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReconciliationStatus"
+        balanceIdentity: { $ref: "#/components/schemas/BalanceIdentity" }
+        tolerance: { type: string }
+        warnThreshold: { type: string }
+        missingCashAccounts:
+          type: array
+          items: { $ref: "#/components/schemas/ReconciliationMissingCashAccount" }
+        missingInvestmentProducts:
+          type: array
+          items: { $ref: "#/components/schemas/ReconciliationMissingInvestmentProduct" }
+        unmappedCategoryCount: { type: integer }
+        computedAt: { type: string, format: date-time }
+      required:
+        - year
+        - month
+        - state
+        - cashflowImport
+        - cashflowClosingBalance
+        - manualCashTotal
+        - totalInvestmentsNet
+        - difference
+        - status
+        - balanceIdentity
+        - tolerance
+        - warnThreshold
+        - missingCashAccounts
+        - missingInvestmentProducts
+        - unmappedCategoryCount
+        - computedAt
+
+    ValidateCheckResult:
+      type: object
+      properties:
+        pass: { type: boolean }
+        message: { type: string }
+      required: [pass, message]
+
+    ValidateChecks:
+      type: object
+      properties:
+        cashflow: { $ref: "#/components/schemas/ValidateCheckResult" }
+        cashBalances: { $ref: "#/components/schemas/ValidateCheckResult" }
+        investments: { $ref: "#/components/schemas/ValidateCheckResult" }
+        mappings: { $ref: "#/components/schemas/ValidateCheckResult" }
+        reconciliation: { $ref: "#/components/schemas/ValidateCheckResult" }
+        balanceIdentity: { $ref: "#/components/schemas/ValidateCheckResult" }
+        billing: { $ref: "#/components/schemas/ValidateCheckResult" }
+      required: [cashflow, cashBalances, investments, mappings, reconciliation, balanceIdentity, billing]
+
+    ValidateSuccess:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { type: string, enum: [validated] }
+        checks: { $ref: "#/components/schemas/ValidateChecks" }
+      required: [year, month, state, checks]
+
+    ValidateFailure:
+      type: object
+      properties:
+        error: { type: string }
+        year: { type: integer }
+        month: { type: integer }
+        state: { $ref: "#/components/schemas/PeriodState" }
+        checks: { $ref: "#/components/schemas/ValidateChecks" }
+      required: [error, year, month, state, checks]
+
+    ClosingReopenInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 500 }
+      required: [reason]
+
+    ClosingReopenResult:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { type: string, enum: [reopened] }
+        reason: { type: string }
+      required: [year, month, state, reason]
+
+    PublishChecks:
+      type: object
+      properties:
+        cashflow: { $ref: "#/components/schemas/ValidateCheckResult" }
+        cashBalances: { $ref: "#/components/schemas/ValidateCheckResult" }
+        investments: { $ref: "#/components/schemas/ValidateCheckResult" }
+        mappings: { $ref: "#/components/schemas/ValidateCheckResult" }
+        reconciliation: { $ref: "#/components/schemas/ValidateCheckResult" }
+        balanceIdentity: { $ref: "#/components/schemas/ValidateCheckResult" }
+        billing: { $ref: "#/components/schemas/ValidateCheckResult" }
+        commentary: { $ref: "#/components/schemas/ValidateCheckResult" }
+      required:
+        - cashflow
+        - cashBalances
+        - investments
+        - mappings
+        - reconciliation
+        - balanceIdentity
+        - billing
+        - commentary
+
+    PublishSuccess:
+      type: object
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        state: { type: string, enum: [published] }
+        checks: { $ref: "#/components/schemas/PublishChecks" }
+      required: [year, month, state, checks]
+
+    PublishFailure:
+      type: object
+      properties:
+        error: { type: string }
+        year: { type: integer }
+        month: { type: integer }
+        state: { $ref: "#/components/schemas/PeriodState" }
+        checks: { $ref: "#/components/schemas/PublishChecks" }
+      required: [error, year, month, state, checks]
+
+    ReceivableStatus:
+      type: string
+      enum: [atrasado, em_aberto, pago]
+
+    AgingBucket:
+      type: string
+      enum: [vencido, "0_7", "8_30", "30_plus"]
+
+    ReceivablesImportSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        originalFilename: { type: string }
+        fileHash: { type: string }
+        bytes: { type: integer }
+        rowCount: { type: integer }
+        importedAt: { type: string, format: date-time }
+        importedByName: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/ImportStatus" }
+        referenceDate: { type: ["string", "null"], format: date }
+      required: [id, kind, originalFilename, fileHash, bytes, rowCount, importedAt, status]
+
+    ReceivablesAgingBucket:
+      type: object
+      properties:
+        bucket: { $ref: "#/components/schemas/AgingBucket" }
+        count: { type: integer }
+        total: { type: string }
+      required: [bucket, count, total]
+
+    ReceivablesGrouping:
+      type: object
+      properties:
+        key: { type: string }
+        count: { type: integer }
+        total: { type: string }
+      required: [key, count, total]
+
+    ReceivablesTopClient:
+      type: object
+      properties:
+        client: { type: string }
+        count: { type: integer }
+        totalOpen: { type: string }
+      required: [client, count, totalOpen]
+
+    ReceivablesSummary:
+      type: object
+      properties:
+        totalRows: { type: integer }
+        totalOpenAmount: { type: string }
+        aging:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesAgingBucket" }
+        byStatus:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesGrouping" }
+        byPaymentMethod:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesGrouping" }
+        byBankAccount:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesGrouping" }
+        topClients:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesTopClient" }
+      required:
+        - totalRows
+        - totalOpenAmount
+        - aging
+        - byStatus
+        - byPaymentMethod
+        - byBankAccount
+        - topClients
+
+    ReceivablesPreview:
+      type: object
+      properties:
+        importId: { type: integer }
+        originalFilename: { type: string }
+        fileHash: { type: string }
+        bytes: { type: integer }
+        parsedRowCount: { type: integer }
+        alreadyImported: { type: boolean }
+        existingImportId: { type: ["integer", "null"] }
+        referenceDate: { type: string, format: date }
+        detectedColumns:
+          type: object
+          additionalProperties: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+        summary: { $ref: "#/components/schemas/ReceivablesSummary" }
+      required:
+        - importId
+        - originalFilename
+        - fileHash
+        - bytes
+        - parsedRowCount
+        - alreadyImported
+        - existingImportId
+        - referenceDate
+        - detectedColumns
+        - warnings
+        - summary
+
+    ConfirmReceivablesImportBody:
+      type: object
+      properties:
+        importId: { type: integer }
+        referenceDate: { type: string, format: date }
+      required: [importId]
+
+    ConfirmReceivablesImportResult:
+      type: object
+      properties:
+        importId: { type: integer }
+        rowsInserted: { type: integer }
+        rowsSuperseded: { type: integer }
+        referenceDate: { type: string, format: date }
+      required: [importId, rowsInserted, rowsSuperseded, referenceDate]
+
+    ReceivableRow:
+      type: object
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [imported, manual] }
+        clientName: { type: string }
+        clientCnpj: { type: ["string", "null"] }
+        referenceCode: { type: ["string", "null"] }
+        competenceDate: { type: ["string", "null"], format: date }
+        dueDate: { type: ["string", "null"], format: date }
+        predictedDate: { type: ["string", "null"], format: date }
+        description: { type: ["string", "null"] }
+        originalAmount: { type: string }
+        openAmount: { type: string }
+        paymentMethod: { type: ["string", "null"] }
+        bankAccount: { type: ["string", "null"] }
+        status: { type: string }
+        invoiceNumber: { type: ["string", "null"] }
+        category: { type: ["string", "null"] }
+      required:
+        - id
+        - source
+        - clientName
+        - originalAmount
+        - openAmount
+        - status
+
+    ReceivablesSnapshotMeta:
+      type: object
+      properties:
+        importId: { type: integer }
+        originalFilename: { type: string }
+        importedAt: { type: string, format: date-time }
+        referenceDate: { type: ["string", "null"], format: date }
+      required: [importId, originalFilename, importedAt]
+
+    ReceivablesCurrent:
+      type: object
+      properties:
+        referenceDate: { type: string, format: date }
+        referenceDateInferred: { type: boolean }
+        snapshot:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReceivablesSnapshotMeta"
+        summary: { $ref: "#/components/schemas/ReceivablesSummary" }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivableRow" }
+        manualAdjustmentCount: { type: integer }
+        importedRowCount: { type: integer }
+      required:
+        - referenceDate
+        - referenceDateInferred
+        - snapshot
+        - summary
+        - rows
+        - manualAdjustmentCount
+        - importedRowCount
+
+    DashboardReceivableRow:
+      type: object
+      description: >
+        Financial fields required by the read-only viewer dashboard. Import IDs,
+        source markers, parser payloads and adjustment-management metadata are
+        deliberately excluded.
+      properties:
+        id: { type: string }
+        clientName: { type: string }
+        referenceCode: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"], format: date }
+        originalAmount: { type: string }
+        openAmount: { type: string }
+        paymentMethod: { type: ["string", "null"] }
+        status: { type: string }
+        invoiceNumber: { type: ["string", "null"] }
+      required:
+        - id
+        - clientName
+        - referenceCode
+        - dueDate
+        - originalAmount
+        - openAmount
+        - paymentMethod
+        - status
+        - invoiceNumber
+
+    DashboardReceivablesSummary:
+      type: object
+      description: Aggregates displayed by the viewer dashboard without bank/import metadata.
+      properties:
+        totalRows: { type: integer }
+        clientCount: { type: integer }
+        totalOpenAmount: { type: string }
+        aging:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesAgingBucket" }
+        topClients:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivablesTopClient" }
+      required: [totalRows, clientCount, totalOpenAmount, aging, topClients]
+
+    DashboardReceivablesResponse:
+      type: object
+      properties:
+        referenceDate: { type: ["string", "null"], format: date }
+        summary: { $ref: "#/components/schemas/DashboardReceivablesSummary" }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardReceivableRow" }
+      required: [referenceDate, summary, rows]
+
+    ManualReceivableAdjustment:
+      type: object
+      properties:
+        id: { type: integer }
+        clientName: { type: string }
+        description: { type: string }
+        amount: { type: string }
+        dueDate: { type: string, format: date }
+        reason: { type: string }
+        active: { type: boolean }
+        createdBy: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        - id
+        - clientName
+        - description
+        - amount
+        - dueDate
+        - reason
+        - active
+        - createdAt
+        - updatedAt
+
+    UpsertManualReceivableAdjustmentBody:
+      type: object
+      properties:
+        clientName: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        amount: { type: string, pattern: "^-?\\d+(\\.\\d{1,2})?$" }
+        dueDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        active: { type: boolean }
+      required: [clientName, description, amount, dueDate, reason]
+
+    PatchManualReceivableAdjustmentBody:
+      type: object
+      properties:
+        clientName: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        amount: { type: string, pattern: "^-?\\d+(\\.\\d{1,2})?$" }
+        dueDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        active: { type: boolean }
+
+    PersonType:
+      type: string
+      enum: [employee, partner, other]
+
+    CompensationType:
+      type: string
+      enum:
+        - salary
+        - benefit_food_transport
+        - health_plan
+        - dental_plan
+        - commission
+        - payroll_charges
+        - pro_labore
+        - profit_distribution
+        - pension_or_payroll_deduction
+        - other_people_expense
+        - not_applicable
+
+    PeopleEntity:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/PersonType" }
+        activeFromYear: { type: integer }
+        activeFromMonth: { type: integer }
+        activeToYear: { type: ["integer", "null"] }
+        activeToMonth: { type: ["integer", "null"] }
+        notes: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, type, activeFromYear, activeFromMonth, activeToYear, activeToMonth, notes, createdAt]
+
+    CreatePeopleEntityBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: "#/components/schemas/PersonType" }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 500 }
+      required: [name, activeFromYear, activeFromMonth]
+
+    PatchPeopleEntityBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: "#/components/schemas/PersonType" }
+        activeFromYear: { type: integer, minimum: 2000, maximum: 2100 }
+        activeFromMonth: { type: integer, minimum: 1, maximum: 12 }
+        activeToYear: { type: ["integer", "null"], minimum: 2000, maximum: 2100 }
+        activeToMonth: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        notes: { type: ["string", "null"], maxLength: 500 }
+
+    PeopleConflictResponse:
+      type: object
+      properties:
+        error: { type: string }
+        existingPerson: { $ref: "#/components/schemas/PeopleEntity" }
+      required: [error, existingPerson]
+
+    PeopleDuplicateGroup:
+      type: object
+      properties:
+        normalizedName: { type: string }
+        people:
+          type: array
+          items: { $ref: "#/components/schemas/PeopleEntity" }
+      required: [normalizedName, people]
+
+    MergePeopleBody:
+      type: object
+      properties:
+        canonicalId: { type: integer }
+        duplicateId: { type: integer }
+      required: [canonicalId, duplicateId]
+
+    MergePeopleResult:
+      type: object
+      properties:
+        canonical: { $ref: "#/components/schemas/PeopleEntity" }
+        transferredCount: { type: integer }
+      required: [canonical, transferredCount]
+
+    MappingSuggestion:
+      type: object
+      properties:
+        personId: { type: ["integer", "null"] }
+        personName: { type: ["string", "null"] }
+        suggestedPersonName: { type: ["string", "null"] }
+        personType:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/PersonType"
+        compensationType:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CompensationType"
+        suggestedCategoryCode: { type: ["string", "null"] }
+        suggestedCategoryId: { type: ["integer", "null"] }
+      required: [personId, personName, suggestedPersonName, personType, compensationType, suggestedCategoryCode, suggestedCategoryId]
